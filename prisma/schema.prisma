@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  password_hash String?
+  image         String?
+  role          String    @default("USER") // "USER" or "ADMIN"
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+  trips         Trip[]
+}
+
+model Trip {
+  id          String     @id @default(cuid())
+  user_id     String
+  user        User       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  title       String
+  start_date  DateTime
+  end_date    DateTime
+  description String?    @db.Text
+  cover_image String?
+  created_at  DateTime   @default(now())
+  updated_at  DateTime   @updatedAt
+  stops       TripStop[]
+  shared_trip SharedTrip?
+
+  @@index([user_id])
+}
+
+model TripStop {
+  id             String         @id @default(cuid())
+  trip_id        String
+  trip           Trip           @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  city_id        String?
+  city           City?          @relation(fields: [city_id], references: [id])
+  city_name      String
+  country        String
+  arrival_date   DateTime
+  departure_date DateTime
+  order_index    Int
+  activities     TripActivity[]
+
+  @@index([trip_id])
+  @@index([city_id])
+}
+
+model City {
+  id          String     @id @default(cuid())
+  name        String
+  country     String
+  description String?    @db.Text
+  image_url   String?
+  cost_index  Int        // 1-5 (1=cheap, 5=expensive)
+  popularity  Int        // 1-100
+  activities  Activity[]
+  stops       TripStop[]
+  
+  @@unique([name, country])
+}
+
+model Activity {
+  id          String         @id @default(cuid())
+  city_id     String?
+  city_rel    City?          @relation(fields: [city_id], references: [id])
+  type        String // e.g., "sightseeing", "food", "adventure"
+  name        String
+  description String?        @db.Text
+  cost        Float
+  duration    Int // in minutes
+  city        String // Keep for fallback or display
+  image_url   String?
+  trip_activities TripActivity[]
+
+  @@index([city_id])
+}
+
+model TripActivity {
+  id           String   @id @default(cuid())
+  trip_stop_id String
+  trip_stop    TripStop @relation(fields: [trip_stop_id], references: [id], onDelete: Cascade)
+  activity_id  String
+  activity     Activity @relation(fields: [activity_id], references: [id], onDelete: Cascade)
+  date         DateTime
+  time         String? // e.g., "14:00"
+
+  @@index([trip_stop_id])
+  @@index([activity_id])
+}
+
+model SharedTrip {
+  id          String   @id @default(cuid())
+  trip_id     String   @unique
+  trip        Trip     @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+  public_slug String   @unique
+  created_at  DateTime @default(now())
+}
